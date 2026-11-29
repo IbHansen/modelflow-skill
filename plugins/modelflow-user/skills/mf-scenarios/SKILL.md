@@ -6,9 +6,11 @@ description: >
   variable", "carbon tax", "increase government spending", "fix a variable",
   "exogenize", "keep consumption unchanged", "add factor", "judgement", "solve
   the model", "keep the solution", "run several scenarios", "targeting",
-  "invert", "hit a target path", "instruments", "set_smpl", or "mfcalc".
+  "invert", "hit a target path", "instruments", "set_smpl", "mfcalc",
+  "surprise", "unanticipated shock", "news shock", "shock in a later year",
+  or "start the simulation in" a given year of a forward-looking model.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # Running scenarios
@@ -88,6 +90,38 @@ res = mpak(scen, 2025, 2030, keep='Public investment +10%')
 the equation: look at `mpak['PAKNECONPRVTKN'].frml`. Inside `EXP(...)` (log
 form) 0.01 is about 1 %; added to a level (`... + X_A`) it is in the variable's
 own units, so it must be of that size to matter.
+
+## Surprises in forward-looking models
+
+In a model with leads (rational expectations, solved stacked with
+`newtonstack_ng`) an unanticipated shock in year *T* is a new solve that
+**starts in *T***. Agents expect the old path until *T* and know the new one
+from *T* on, so the years before *T* are the expected path itself. Do not
+exogenize the lead equations for this: that would fix the behaviour, not make
+a surprise.
+
+```python
+expected = baseline                                       # what agents expect before T
+scen = expected.upd('<2032 2035> CRRENTEBANK + 0.02')     # bank crisis, revealed in 2032
+res = mmodel(scen, 2032, 2129, keep='Bank crisis 2032')   # from T to the terminal year
+```
+
+- The input frame is the *expected* path. Lags before *T* come from it, and so
+  do the start values of the stacked Newton.
+- Solve to the terminal year. A cut horizon takes the leads after its end from
+  the expected path, and then the problem is not well posed.
+- To chain surprises (in 2034 the crisis turns out to last longer), use the
+  whole solution of the first surprise as the expected path of the second and
+  start the second solve in 2034.
+- Some models have equations that do not hold in the first year of a run (in
+  MAKRO the `tx1` equations: the required return and the firms' discount rates
+  were set before the shock was known). Hold those variables at the expected
+  path in *T* with their `_D`/`_X` switch.
+- For MAKRO in ModelFlow (repo `makro26`) `dream_shocks.surprise(mmakro,
+  before, shocks, first)` does all of this: the changes (number × profile, or a
+  Series), the first-year switch, the staged solve, and it returns a frame that
+  can be the `before` of the next surprise. The first year must be 2030 or
+  later.
 
 ## Good practice
 
