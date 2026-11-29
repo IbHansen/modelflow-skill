@@ -101,3 +101,37 @@ factors without jit; `refine_tol` 1e-9 -> 1e-6 cut the solves per experiment fro
    back-substitutions. `ljit=True` speeds the model evaluations, not the linear algebra.
 5. Compare the solution with the default solver's on one scenario before trusting a new
    factorizer: they agree to about `relconv`.
+
+## Which equations make it bad: `weak_directions`
+
+The condition number κ = σ_max/σ_min of the Jacobian says how much a solve can amplify
+errors: about log10(κ) of the 16 digits are lost. It is computed for the Jacobian scaled
+as `'normal'` does (rows to largest element 1, columns to norm 1), so units alone do not
+inflate it. Below about 1e8 it is no problem; `'normal'` squares it (κ² must stay well
+under 1e16); above about 1e12 look at the weak directions. The singular vectors of the
+smallest σ say which equations (left vector `u`) and variables (right vector `v`) are
+nearly dependent.
+
+```python
+import modelfactorize
+mmodel(alt, 2030, 2129, solver='newtonstack_ng')               # any factorizer
+wd = modelfactorize.model_weak_directions(mmodel, k=3)
+print(wd)                                     # condition number, per direction the top equations and variables
+wd.table(0, 'equations', by='stem')           # direction 0 by equation, summed over periods and elements
+wd.table(0, 'variables', by=None)             # every period apart, with colnorm (scale) and sign
+wd.residual                                   # near 0: the singular pairs are converged
+```
+
+- Uses the factorization the solver keeps: `'normal'` (its Cholesky of S'S) and the default
+  SuperLU (J⁻¹ and J⁻ᵀ) need nothing new; `'pardiso'`, `'mumps'`, UMFPACK factorize once
+  more. Each step is one solve with k+2 right hand sides; 5-10 steps when a direction stands out.
+- `weak_directions(J or solve, k, rows=, cols=, lu=)` for any matrix, e.g. one period.
+- The Jacobian is the one the factors were made from – usually at the start of the solve.
+- Reading it: a few large weights point at specific equations (a near-duplicate equation, a
+  variable that hardly enters, units far apart: `rowmax`/`colnorm`); weights spread over
+  many periods are a slow mode of the whole system (long discounting, unit roots in stocks,
+  the end of the horizon).
+- FRB/US MCE (95 748 core unknowns, SuperLU): 2 s, κ ≈ 3e11, direction 0 is the PAC
+  expectation `ZEH` (equations) against nominal stocks in the last 20 years `FNILN`, `FNICN`,
+  `GFDBTN` (variables). Why `'normal'` fails on FRB/US: κ² ≈ 1e23.
+- Needs the `weak-directions` work in `modelfactorize.py` (ModelFlow 2026-11-29).

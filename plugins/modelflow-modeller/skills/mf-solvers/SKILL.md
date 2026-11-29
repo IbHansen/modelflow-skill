@@ -8,10 +8,11 @@ description: >
   the solve", "not converged", "the solve is slow", "factorizer", "permc_spec",
   "SuperLU", "UMFPACK", "PARDISO", "MUMPS", "normal equations", "iparm", "refine_tol",
   "factorizer as a dict", "the loaded model does not use my factorizer", "split",
-  "stacked Jacobian", "out of memory in the stacked solve", or "can not solve this
-  linear system".
+  "stacked Jacobian", "out of memory in the stacked solve", "can not solve this
+  linear system", "condition number", "ill-conditioned", "near singular", "which
+  equation makes the Jacobian bad", or "weak_directions".
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Choosing and tuning the solver
@@ -107,6 +108,9 @@ measurements and a decision sequence: `references/factorization.md`.
    `jacobian='gauss'`.
 4a. Stacked solve runs out of memory, is slow in the factorization, or raises "can not
    solve this linear system" → change `factorizer`, see `references/factorization.md`.
+4b. To see *why* the Jacobian is hard – the condition number and the equations and
+   variables that make it nearly singular – `modelfactorize.model_weak_directions(mmodel)`
+   after a stacked solve (`references/factorization.md`, "Which equations make it bad").
 5. Compare the solutions of two solvers on the scenario before trusting a switch;
    they agree to about `relconv`.
 
